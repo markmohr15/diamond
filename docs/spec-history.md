@@ -25,6 +25,7 @@ left the run's override menu to this design pass.
   labeled, and *Use Diamond's call* takes an override back.
 - **§15.5:** when the play leaves a question open (reach, sacrifice), the ✓ opens one review card
   (16D) in place of a run of dialogs. Earned and RBI show on it but never open it.
+  It confirms with *Commit play* only when it shows a run; otherwise the last answer commits.
 - **§23.7 (new):** one dialog language for every popup in the app (16E).
 - **Not chosen:** 16C (the field with no strip) was dropped as too busy. 16B (the play as live
   sentences) is tabled, not ruled out, until Mark has used the strip without it.

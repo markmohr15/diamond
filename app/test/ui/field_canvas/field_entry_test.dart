@@ -354,7 +354,6 @@ void main() {
         // A misplay opened the play, so the ✓ asks what put her on.
         expect(find.text('BATTER SAFE AT 1ST — HOW?'), findsOneWidget);
         await tapKey(tester, safeChipKey('error-fielding-4'));
-        await tapKey(tester, reviewCommitKey);
 
         final events = await stream();
         final touch = FielderTouch.fromJson(
@@ -377,7 +376,6 @@ void main() {
         await tapKey(tester, fielderPlayKey('missed_catch'));
         await tapKey(tester, fieldCommitKey);
         await tapKey(tester, safeChipKey('hit'));
-        await tapKey(tester, reviewCommitKey);
 
         final scoring = foldOfficialScoring(await stream());
         expect(scoring.batterOutcomes.single.scoring, 'single');
@@ -605,7 +603,6 @@ void main() {
       // The drop opened the play, so the ✓ asks what it cost before it
       // commits, and the answer names the charge (§13.2 v0.56).
       await tapKey(tester, safeChipKey('error-fielding-8'));
-      await tapKey(tester, reviewCommitKey);
 
       final events = await stream();
       final touches = events.where((e) => e.type == 'FielderTouch').toList();
@@ -632,7 +629,6 @@ void main() {
       await tapKey(tester, fielderPlayKey('booted'));
       await tapKey(tester, fieldCommitKey);
       await tapKey(tester, safeChipKey('error-fielding-6'));
-      await tapKey(tester, reviewCommitKey);
 
       // The point of the whole ticket: what she just entered, said back to
       // her, without leaving the loop or reading the database.
@@ -1089,10 +1085,9 @@ void main() {
       // wild takes the reception off rather than leaving 1B credited with
       // catching a ball that sailed past her.
       //
-      // Twelve since v0.77: the ✓'s questions are asked on one review card
-      // (16D), and the card commits with its own tap rather than on the last
-      // answer, so the scorer sees the play once more before it is saved.
-      await runGestures(12, [
+      // Still eleven with v0.77's review card (16D): it scores no run, so
+      // there is nothing on it to confirm, and the answer commits.
+      await runGestures(11, [
         () => tapKey(tester, trajectoryKey(Trajectory.GROUND)),
         () => dragFielder(tester, 6, spot),
         () => tapKey(tester, fielderPlayKey('booted')),
@@ -1106,7 +1101,6 @@ void main() {
         () => tapKey(tester, safeChipKey('earned-0')), // she earned none
         () => tapKey(tester, fieldCommitKey), // ✓ asks who put her on first
         () => tapKey(tester, safeChipKey('error-fielding-6')),
-        () => tapKey(tester, reviewCommitKey),
       ]);
 
       final events = await stream();
@@ -1660,7 +1654,6 @@ void main() {
       // The reach is still open on purpose: the ✓ asks who put her on first.
       await tapKey(tester, fieldCommitKey);
       await tapKey(tester, safeChipKey('error-fielding-6'));
-      await tapKey(tester, reviewCommitKey);
 
       final events = await stream();
       final touches = events.where((e) => e.type == 'FielderTouch').toList();
@@ -1853,7 +1846,6 @@ void main() {
       // the only hit on the play to divide.
       await tapKey(tester, fieldCommitKey);
       await tapKey(tester, safeChipKey('error-fielding-6'));
-      await tapKey(tester, reviewCommitKey);
 
       final events = await stream();
       final boot = events.firstWhere((e) => e.type == 'FielderTouch');
@@ -1903,7 +1895,6 @@ void main() {
       await tapKey(tester, fieldCommitKey);
       expect(find.text('BATTER SAFE AT 1ST — HOW?'), findsOneWidget);
       await tapKey(tester, safeChipKey('hit'));
-      await tapKey(tester, reviewCommitKey);
 
       final events = await stream();
       final advance = events.lastWhere((e) => e.type == 'RunnerAdvance');
@@ -1990,7 +1981,6 @@ void main() {
 
       expect(find.text('SACRIFICE BUNT?'), findsOneWidget);
       await tapKey(tester, sacrificeAnswerKey('yes'));
-      await tapKey(tester, reviewCommitKey);
 
       final ball = await committedBall();
       expect(ball.sacrifice, isTrue);
@@ -2008,7 +1998,6 @@ void main() {
       await tapPill(tester, 1, out: true);
       await tapKey(tester, fieldCommitKey);
       await tapKey(tester, sacrificeAnswerKey('no'));
-      await tapKey(tester, reviewCommitKey);
 
       expect((await committedBall()).sacrifice, isNull);
     });
@@ -2076,6 +2065,8 @@ void main() {
       await tapKey(tester, safeChipKey('error-fielding-7'));
       expect(find.text('SACRIFICE FLY?'), findsOneWidget);
       await tapKey(tester, sacrificeAnswerKey('yes'));
+      // R3 scored, so the card has a run to review and waits for Commit.
+      expect((await stream()).where((e) => e.type == 'BallInPlay'), isEmpty);
       await tapKey(tester, reviewCommitKey);
 
       final ball = await committedBall();
@@ -2198,14 +2189,61 @@ void main() {
         )
         .visible;
 
-    testWidgets('Commit appears once every open question is answered, and '
-        'Back to the field leaves the play as it was', (tester) async {
+    testWidgets('with no run on it, the last answer commits the play, and '
+        'one undo takes it back', (tester) async {
       await missedGrounder(tester);
       expect(find.text('Check the play'), findsOneWidget);
-      // Nothing preselected: the reach is asked, not defaulted.
-      expect(commitShown(tester), isFalse);
+      // Nothing to review beyond the question, so nothing to confirm.
+      expect(find.byKey(reviewCommitKey), findsNothing);
+      expect(find.text('Nothing is saved until you commit it.'), findsNothing);
+      expect((await stream()).where((e) => e.type == 'BallInPlay'), isEmpty);
 
       await tapKey(tester, safeChipKey('hit'));
+      expect(find.text('Check the play'), findsNothing);
+      expect(
+        (await stream()).where((e) => e.type == 'BallInPlay'),
+        hasLength(1),
+      );
+
+      await container.read(gameControllerProvider.notifier).undoLast();
+      expect((await stream()).where((e) => e.type == 'BallInPlay'), isEmpty);
+    });
+
+    testWidgets('with a run on it, Commit appears once every question is '
+        'answered, and Back to the field leaves the play as it was', (
+      tester,
+    ) async {
+      await pumpLoop(tester);
+      await container
+          .read(gameControllerProvider.notifier)
+          .append(
+            type: 'RunnerAdvance',
+            payload: RunnerAdvance(
+              runnerId: 'r3',
+              from: 0,
+              to: 3,
+              reason: RunnerAdvanceReason.BATTED_BALL,
+            ).toJson(),
+          );
+      await tester.pumpAndSettle();
+      await reachFieldSurface(tester);
+      await tapKey(tester, trajectoryKey(Trajectory.FLY));
+      await tapWorld(tester, FieldCoord(x: -60, y: 190));
+      await tapWorld(tester, standardSpot(7));
+      await tapKey(tester, fielderPlayKey('dropped'));
+      await dragToken(tester, 3, 4, originFrom: 3);
+      await tapKey(tester, safeChipKey('hit'));
+      await tapKey(tester, fieldCommitKey);
+
+      expect(
+        find.text('Nothing is saved until you commit it.'),
+        findsOneWidget,
+      );
+      // Nothing preselected: the reach is asked, not defaulted.
+      expect(commitShown(tester), isFalse);
+      await tapKey(tester, safeChipKey('error-fielding-7'));
+      expect(commitShown(tester), isFalse); // the sacrifice is still open
+      await tapKey(tester, sacrificeAnswerKey('yes'));
       expect(commitShown(tester), isTrue);
       await tapKey(tester, reviewBackKey);
 
@@ -2272,7 +2310,6 @@ void main() {
       await tapKey(tester, fieldCommitKey);
       expect(find.text('SACRIFICE BUNT?'), findsOneWidget);
       await tapKey(tester, sacrificeAnswerKey('yes'));
-      await tapKey(tester, reviewCommitKey);
 
       final events = await stream();
       final pitch = PitchThrown.fromJson(
@@ -2770,7 +2807,6 @@ void main() {
 
       await tapKey(tester, fieldCommitKey);
       await tapKey(tester, safeChipKey('error-throwing-6'));
-      await tapKey(tester, reviewCommitKey);
 
       final events = await stream();
       final touches = events.where((e) => e.type == 'FielderTouch').toList();
@@ -2817,7 +2853,6 @@ void main() {
       await tapKey(tester, fieldCommitKey);
       expect(find.text('Ordinary effort?'), findsNothing);
       await tapKey(tester, safeChipKey('hit'));
-      await tapKey(tester, reviewCommitKey);
 
       final events = await stream();
       final touch = events.lastWhere((e) => e.type == 'FielderTouch');
@@ -3526,7 +3561,6 @@ void main() {
       // question still open (§13.2 v0.56).
       await tapKey(tester, fieldCommitKey);
       await tapKey(tester, safeChipKey('error-fielding-6'));
-      await tapKey(tester, reviewCommitKey);
       final events = await stream(from: second);
       expect(events.last.type, 'RunnerAdvance'); // the claimed reach
       expect(events.last.payload['reason'], 'error');

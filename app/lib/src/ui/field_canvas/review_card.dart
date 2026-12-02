@@ -5,10 +5,15 @@
 /// another. Each run's earned and RBI rulings are on it because they are on
 /// the same play, but they never open it (Mark, 2026-11-25).
 ///
-/// Nothing is written until *Commit play*. The answers are held here and
-/// applied to a copy of the draft, so the sentences and the rulings on the
-/// card read as the play will be saved, and changing an answer is just
-/// tapping another one. *Back to the field* leaves the draft as it was.
+/// The answers are held here and applied to a copy of the draft, so the
+/// sentences and the rulings on the card read as the play will be saved.
+/// *Back to the field* leaves the draft as it was.
+///
+/// It confirms only when there is something on it to decide beyond its
+/// questions — a run, with its earned and RBI rulings (Mark, 2026-12-02).
+/// Then nothing is written until *Commit play*. Without one, the answer
+/// that closes the last open question commits: a confirmation there asks
+/// her to approve what she just said, and the play is undoable either way.
 library;
 
 import 'dart:async';
@@ -56,7 +61,6 @@ Future<void> showReviewCard(
   return showFieldDialog<void>(
     context,
     title: 'Check the play',
-    question: 'Nothing is saved until you commit it.',
     children: (_) => [
       _ReviewBody(
         reach: reach,
@@ -110,6 +114,26 @@ class _ReviewBodyState extends ConsumerState<_ReviewBody> {
     return next;
   }
 
+  /// Whether every open question on [answered] has an answer.
+  bool _complete(PlayDraft answered, {required int outs}) =>
+      (widget.reach == null || _reachId != null) &&
+      (!answered.invitesSacrifice(outs: outs) || _sacrifice != null);
+
+  /// Records a reach or sacrifice answer. On a card with no run to review,
+  /// the answer that closes the last question commits the play.
+  void _answer(VoidCallback change) {
+    setState(change);
+    final draft = ref.read(playDraftProvider).valueOrNull;
+    final visible = ref.read(visibleStreamProvider).valueOrNull;
+    final fold = ref.read(gameControllerProvider).valueOrNull;
+    if (draft == null || visible == null || fold == null) return;
+    final answered = _answered(draft);
+    if (!_complete(answered, outs: fold.outs)) return;
+    if (previewRuns(visible, answered, before: fold.bases).isNotEmpty) return;
+    Navigator.pop(context);
+    unawaited(_commit(answered));
+  }
+
   @override
   Widget build(BuildContext context) {
     final draft = ref.watch(playDraftProvider).valueOrNull;
@@ -119,13 +143,12 @@ class _ReviewBodyState extends ConsumerState<_ReviewBody> {
       return const SizedBox.shrink();
     }
     final answered = _answered(draft);
-    final text = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
 
     final reach = widget.reach;
     final asksSacrifice = answered.invitesSacrifice(outs: fold.outs);
-    final complete =
-        (reach == null || _reachId != null) &&
-        (!asksSacrifice || _sacrifice != null);
+    final complete = _complete(answered, outs: fold.outs);
     final sentence = previewPlayLine(
       visible,
       answered,
@@ -139,6 +162,14 @@ class _ReviewBodyState extends ConsumerState<_ReviewBody> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Said only where it is true: without a run, answering commits.
+        if (runs.isNotEmpty)
+          Text(
+            'Nothing is saved until you commit it.',
+            style: text.bodyLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         if (sentence != null) ...[
           const DialogSection('What happened'),
           Text(sentence, style: text.bodyLarge),
@@ -153,7 +184,7 @@ class _ReviewBodyState extends ConsumerState<_ReviewBody> {
                   label: answer.label,
                   selected: _reachId == answer.id,
                   tone: answer.misplay ? AnswerTone.misplay : AnswerTone.ink,
-                  onPressed: () => setState(() => _reachId = answer.id),
+                  onPressed: () => _answer(() => _reachId = answer.id),
                 ),
             ],
           ),
@@ -166,13 +197,13 @@ class _ReviewBodyState extends ConsumerState<_ReviewBody> {
                 key: widget.sacrificeKey('yes'),
                 label: 'Yes',
                 selected: _sacrifice ?? false,
-                onPressed: () => setState(() => _sacrifice = true),
+                onPressed: () => _answer(() => _sacrifice = true),
               ),
               AnswerButton(
                 key: widget.sacrificeKey('no'),
                 label: 'No',
                 selected: _sacrifice == false,
-                onPressed: () => setState(() => _sacrifice = false),
+                onPressed: () => _answer(() => _sacrifice = false),
               ),
             ],
           ),
@@ -198,25 +229,27 @@ class _ReviewBodyState extends ConsumerState<_ReviewBody> {
                 onPressed: () => Navigator.pop(context),
               ),
               const Spacer(),
-              // Hidden, not disabled (§23.1), and its space kept: it
-              // appears once every open question has an answer.
-              Visibility(
-                visible: complete,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: FilledButton.icon(
-                  key: reviewCommitKey,
-                  onPressed: complete
-                      ? () {
-                          Navigator.pop(context);
-                          unawaited(_commit(answered));
-                        }
-                      : null,
-                  icon: const Icon(Icons.check),
-                  label: const Text('Commit play'),
+              // Only with a run to review. Hidden, not disabled (§23.1),
+              // and its space kept: it appears once every open question
+              // has an answer.
+              if (runs.isNotEmpty)
+                Visibility(
+                  visible: complete,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: FilledButton.icon(
+                    key: reviewCommitKey,
+                    onPressed: complete
+                        ? () {
+                            Navigator.pop(context);
+                            unawaited(_commit(answered));
+                          }
+                        : null,
+                    icon: const Icon(Icons.check),
+                    label: const Text('Commit play'),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
