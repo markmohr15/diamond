@@ -960,7 +960,7 @@ class _RunnerRow extends StatelessWidget {
                           TextSpan(
                             text:
                                 '${r.earned ? 'earned' : 'unearned'} · '
-                                '${r.rbi ? 'RBI' : 'no RBI'}',
+                                '${_rbiWords(r)}',
                           ),
                           if (r.edited)
                             TextSpan(
@@ -1020,3 +1020,9 @@ class _Ball extends CustomPainter {
   @override
   bool shouldRepaint(_Ball oldDelegate) => false;
 }
+
+/// A run's RBI in words. *RBI?* while it is hers to rule and unanswered
+/// (obstruction, §13 v0.78): the ✓ will ask, and *no RBI* would read as a
+/// ruling already made.
+String _rbiWords(ScoredRun r) =>
+    r.rbiOpen ? 'RBI?' : (r.rbi ? 'RBI' : 'no RBI');

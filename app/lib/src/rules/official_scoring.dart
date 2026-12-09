@@ -236,6 +236,7 @@ class ScoredRun {
     required this.earnedOverride,
     required this.derivedRbi,
     required this.rbiOverride,
+    this.rbiIsScorersCall = false,
     this.earnedOverrideId,
     this.rbiOverrideId,
   });
@@ -256,6 +257,13 @@ class ScoredRun {
   final bool derivedRbi;
   final RbiOverride? rbiOverride;
 
+  /// Whether this run's RBI is the scorer's ruling and no derivation's: a run
+  /// that scores on obstruction during the batter's play (Mark, 2026-12-09).
+  /// Whether she would have scored without it is a judgment the record cannot
+  /// reach, so [derivedRbi] is only a placeholder here and the entry surface
+  /// asks, with nothing selected, until [rbiOverride] answers.
+  final bool rbiIsScorersCall;
+
   /// The correction root of the override event deciding each ruling, when
   /// one does: what a writer names to correct the override, or to void it
   /// and return the run to its derivation.
@@ -264,6 +272,9 @@ class ScoredRun {
 
   bool get earned => earnedOverride?.earned ?? derivedEarned;
   bool get rbi => rbiOverride?.rbi ?? derivedRbi;
+
+  /// A ruling that has to be asked and has not been answered yet.
+  bool get rbiOpen => rbiIsScorersCall && rbiOverride == null;
 
   /// Whether either ruling is the scorer's rather than the derivation's.
   bool get edited => earnedOverride != null || rbiOverride != null;
@@ -720,23 +731,49 @@ OfficialScoring foldOfficialScoring(
 
   // Pass C: batter outcomes, RBIs, putouts/assists, unearned conditions —
   // everything that needs to know which errors were actually charged.
-  final batterOutcomes = <BatterOutcome>[
+  final caughtByPa = [
     for (final pa in plateAppearances)
+      touches.any(
+        (t) =>
+            t.payload.anchorEventId == pa.battedBallId &&
+            t.payload.touchType == TouchType.CAUGHT,
+      ),
+  ];
+  final sacrifices = [
+    for (final (i, pa) in plateAppearances.indexed)
+      _sacrificeFor(
+        pa,
+        battedBall: pa.battedBallId == null
+            ? null
+            : ballInPlayById[pa.battedBallId],
+        caught: caughtByPa[i],
+      ),
+  ];
+  // One RBI derivation per run, read by the batter's total and the run's own
+  // row alike, so the two can never disagree.
+  final rbiByRun = <String, ({bool derived, bool scorersCall})>{
+    for (final (i, pa) in plateAppearances.indexed)
+      for (final a in pa.advances)
+        if (a.payload.to == 4)
+          a.eventId: _rbiFor(
+            a,
+            pa,
+            chargedTouchIds,
+            battedPitchId: pa.battedBallId == null
+                ? null
+                : ballInPlayById[pa.battedBallId]?.pitchEventId,
+            sacrifice: sacrifices[i],
+            caught: caughtByPa[i],
+          ),
+  };
+  final batterOutcomes = <BatterOutcome>[
+    for (final (i, pa) in plateAppearances.indexed)
       _batterOutcome(
         pa,
         chargedTouchIds,
         rbiOverrides,
-        sacrifice: _sacrificeFor(
-          pa,
-          battedBall: pa.battedBallId == null
-              ? null
-              : ballInPlayById[pa.battedBallId],
-          caught: touches.any(
-            (t) =>
-                t.payload.anchorEventId == pa.battedBallId &&
-                t.payload.touchType == TouchType.CAUGHT,
-          ),
-        ),
+        rbiByRun,
+        sacrifice: sacrifices[i],
       ),
   ];
 
@@ -865,7 +902,8 @@ OfficialScoring foldOfficialScoring(
             derivedEarned: derivedEarned[a.eventId] == RunRuling.earned,
             earnedOverride: earnedOverrides[a.anchorId],
             earnedOverrideId: overrideRootIds[a.anchorId]?.earned,
-            derivedRbi: _derivedRbi(a, chargedTouchIds),
+            derivedRbi: rbiByRun[a.eventId]!.derived,
+            rbiIsScorersCall: rbiByRun[a.eventId]!.scorersCall,
             rbiOverride: rbiOverrides[a.anchorId],
             rbiOverrideId: overrideRootIds[a.anchorId]?.rbi,
           ),
@@ -1129,11 +1167,22 @@ const _putoutOnlyHows = {How.LEFT_EARLY, How.LOOK_BACK_RULE};
 
 const _hitByBase = {1: 'single', 2: 'double', 3: 'triple', 4: 'home_run'};
 
-/// Reasons whose runs credit the batter an RBI (§13): the hit itself, and
-/// the ground-rule award that is a hit by another name.
+/// Reasons whose runs credit the batter an RBI (§13 v0.78): the ball she put
+/// in play, the ground-rule award that is a hit by another name, a fielder's
+/// choice, and the awards that force a run home with the bases loaded — a
+/// walk, a hit batter, catcher's interference. Only a runner forced home ever
+/// scores with one of those three reasons, so *bases loaded* needs no check
+/// of its own.
+///
+/// Obstruction is not here and is not excluded either: whether she would have
+/// scored without it is the scorer's ruling ([ScoredRun.rbiIsScorersCall]).
 const _rbiReasons = {
   RunnerAdvanceReason.BATTED_BALL,
   RunnerAdvanceReason.GROUND_RULE,
+  RunnerAdvanceReason.FIELDERS_CHOICE,
+  RunnerAdvanceReason.WALK,
+  RunnerAdvanceReason.HBP,
+  RunnerAdvanceReason.CATCHER_INTERFERENCE,
 };
 
 const _nonBattedReachReasons = {
@@ -1222,19 +1271,83 @@ String? _sacrificeFor(
   return runnerScored ? 'sacrifice_fly' : null;
 }
 
-/// Whether a run counts as an RBI by the derivation alone: a run scoring on
-/// this batter's play that a charged error did not gift (batted-ball runs,
-/// including the batter's own homer). `ground_rule` counts too (v0.43): a
-/// ground-rule double that scores a runner drove her in as surely as any
-/// other two-base hit.
-bool _derivedRbi(_AdvanceRecord a, Set<String> chargedTouchIds) =>
-    !chargedTouchIds.contains(a.payload.enabledByTouchId) &&
-    _rbiReasons.contains(a.payload.reason);
+/// Whether a run counts as an RBI by the derivation alone (§13 v0.78), and
+/// whether the derivation has no say because the ruling is the scorer's.
+///
+/// A run scoring in this plate appearance for one of [_rbiReasons], that a
+/// charged error did not gift, credits the batter — with two exceptions
+/// either way:
+/// - **The sacrifice fly credits its first run even on an error** (Mark,
+///   2026-11-24 and 2026-12-09): the first runner to score on the ball the
+///   batter flew out on, or on the dropped one the scorer ruled a sacrifice,
+///   was driven in by the fly. Only the first: *"could never assume multiple
+///   runs on a dropped fly ball."* Any other run on it is judged as usual.
+/// - **A double play on a ball that hit the ground credits nothing** (rule
+///   9.04(b)): not caught in the air, and two or more outs on it, at least
+///   one of them a force. Usually a grounder, but a dropped liner that
+///   leaves the force on is the same play. A batter thrown out at first is a
+///   force, so 6-4-3 and the reverse force double play are both covered. A
+///   double play on a *caught* ball has no bearing on the RBI (Mark,
+///   2026-12-09).
+({bool derived, bool scorersCall}) _rbiFor(
+  _AdvanceRecord a,
+  _PlateAppearance pa,
+  Set<String> chargedTouchIds, {
+  required String? battedPitchId,
+  required String? sacrifice,
+  required bool caught,
+}) {
+  final onHerBall = battedPitchId != null && a.pitchAtTime == battedPitchId;
+  final reason = a.payload.reason;
+
+  // The pitch that ended her plate appearance: her batted ball, or the award
+  // that put her on. An obstruction run between pitches is no RBI and is not
+  // asked; one on her play is hers to rule.
+  final herReach = pa.advances
+      .where((r) => r.payload.runnerId == pa.batterId && r.payload.from == 0)
+      .firstOrNull;
+  final onHerPlay =
+      onHerBall || (herReach != null && a.pitchAtTime == herReach.pitchAtTime);
+  if (reason == RunnerAdvanceReason.OBSTRUCTION) {
+    return (derived: false, scorersCall: onHerPlay);
+  }
+
+  if (sacrifice == 'sacrifice_fly' && onHerBall) {
+    final first = pa.advances
+        .where(
+          (r) =>
+              r.payload.to == 4 &&
+              r.payload.runnerId != pa.batterId &&
+              r.pitchAtTime == battedPitchId,
+        )
+        .firstOrNull;
+    if (first?.eventId == a.eventId) {
+      return (derived: true, scorersCall: false);
+    }
+  }
+  if (chargedTouchIds.contains(a.payload.enabledByTouchId)) {
+    return (derived: false, scorersCall: false);
+  }
+  if (!_rbiReasons.contains(reason)) {
+    return (derived: false, scorersCall: false);
+  }
+  if (onHerBall && !caught) {
+    final outs = [
+      for (final o in pa.outs)
+        if (o.pitchAtTime == battedPitchId) o,
+    ];
+    if (outs.length >= 2 && outs.any((o) => o.payload.how == How.FORCE)) {
+      return (derived: false, scorersCall: false);
+    }
+  }
+  return (derived: true, scorersCall: false);
+}
 
 BatterOutcome _batterOutcome(
   _PlateAppearance pa,
   Set<String> chargedTouchIds,
-  Map<String, RbiOverride> rbiOverrides, {
+  Map<String, RbiOverride> rbiOverrides,
+  Map<String, ({bool derived, bool scorersCall})> rbiByRun, {
   String? sacrifice,
 }) {
   final batterId = pa.batterId;
@@ -1255,7 +1368,7 @@ BatterOutcome _batterOutcome(
   for (final a in pa.advances) {
     if (a.payload.to != 4) continue;
     final counts =
-        rbiOverrides[a.anchorId]?.rbi ?? _derivedRbi(a, chargedTouchIds);
+        rbiOverrides[a.anchorId]?.rbi ?? rbiByRun[a.eventId]!.derived;
     if (counts) rbi++;
   }
 

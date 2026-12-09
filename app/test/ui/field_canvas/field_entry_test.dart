@@ -8,6 +8,7 @@ import 'package:diamond/src/play/play_draft_controller.dart';
 import 'package:diamond/src/play/play_journal_store.dart';
 import 'package:diamond/src/rules/official_scoring.dart';
 import 'package:diamond/src/rules/play_line.dart';
+import 'package:diamond/src/ui/dialog/dialog_parts.dart';
 import 'package:diamond/src/ui/field_canvas/field_dialog.dart';
 import 'package:diamond/src/ui/field_canvas/field_entry_surface.dart';
 import 'package:diamond/src/ui/field_canvas/field_geometry.dart';
@@ -2167,6 +2168,99 @@ void main() {
       await tapKey(tester, fieldCommitKey);
       final events = await stream();
       expect(events.where((e) => e.type == 'RbiOverride'), isEmpty);
+    });
+  });
+
+  group("an RBI on obstruction is the scorer's call (§13 v0.78, DIA-031)", () {
+    /// R2 aboard, a liner to left, and R2 sent home and then marked as
+    /// obstructed on the way: the run Diamond cannot rule on.
+    Future<void> obstructedHome(WidgetTester tester) async {
+      await pumpLoop(tester);
+      await container
+          .read(gameControllerProvider.notifier)
+          .append(
+            type: 'RunnerAdvance',
+            payload: RunnerAdvance(
+              runnerId: 'r2',
+              from: 0,
+              to: 2,
+              reason: RunnerAdvanceReason.BATTED_BALL,
+            ).toJson(),
+          );
+      await tester.pumpAndSettle();
+      await reachFieldSurface(tester);
+      await tapKey(tester, trajectoryKey(Trajectory.LINE));
+      await tapWorld(tester, FieldCoord(x: -88, y: 172));
+      await dragToken(tester, 2, 4, originFrom: 2);
+      await tester.tap(find.text('R2 scored'));
+      await tester.pumpAndSettle();
+      await tapKey(tester, chainChipKey('obstruction'));
+      await tapKey(tester, positionPickKey(5));
+    }
+
+    Finder runAnswer(String answer) => find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('reviewRun-') &&
+          (w.key! as ValueKey<String>).value.endsWith('-$answer'),
+    );
+
+    testWidgets('the ✓ asks with nothing selected, and waits for the answer', (
+      tester,
+    ) async {
+      await obstructedHome(tester);
+      // Not "no RBI": nothing has been ruled yet.
+      expect(find.textContaining('RBI?', findRichText: true), findsOneWidget);
+
+      await tapKey(tester, fieldCommitKey);
+      expect(find.text('Check the play'), findsOneWidget);
+      expect(find.textContaining('SCORED ON OBSTRUCTION'), findsOneWidget);
+      final commit = find.ancestor(
+        of: find.byKey(reviewCommitKey),
+        matching: find.byType(Visibility),
+      );
+      expect(tester.widget<Visibility>(commit).visible, isFalse);
+      expect(
+        tester.widget<AnswerButton>(runAnswer('no_rbi')).selected,
+        isFalse,
+      );
+      expect(tester.widget<AnswerButton>(runAnswer('rbi')).selected, isFalse);
+
+      await tester.tap(runAnswer('no_rbi'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Visibility>(commit).visible, isTrue);
+      await tapKey(tester, reviewCommitKey);
+
+      // *No* is stored too: it is her ruling, not the derivation's.
+      final events = await stream();
+      final override = events.singleWhere((e) => e.type == 'RbiOverride');
+      expect(override.payload['rbi'], isFalse);
+      final run = foldOfficialScoring(events).runs.single;
+      expect(run.rbiOpen, isFalse);
+      expect(run.rbi, isFalse);
+    });
+
+    testWidgets('answered from the run row, the ✓ has nothing left to ask', (
+      tester,
+    ) async {
+      await obstructedHome(tester);
+      await tester.tap(find.text('R2 scored'));
+      await tester.pumpAndSettle();
+      await tapKey(tester, chainChipKey('rbi'));
+      expect(find.text('earned · RBI', findRichText: true), findsNothing);
+      expect(
+        find.textContaining('RBI · your call', findRichText: true),
+        findsOneWidget,
+      );
+
+      await tapKey(tester, fieldCommitKey);
+      expect(find.text('Check the play'), findsNothing);
+      final events = await stream();
+      expect(
+        events.singleWhere((e) => e.type == 'RbiOverride').payload['rbi'],
+        isTrue,
+      );
+      expect(foldOfficialScoring(events).batterOutcomes.last.rbi, 1);
     });
   });
 
