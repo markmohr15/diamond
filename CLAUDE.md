@@ -6,7 +6,7 @@ scoring with pitch calling (wristband codes), pitch locations (intended AND actu
 coordinates including fouls, misplay/error tracking, scouting books with heat maps and spray charts,
 and full stats — all offline-first. Built by Mark (senior dev, architect/reviewer) with Claude Code.
 
-**The full spec is `docs/spec.md` (v0.78). It is authoritative. When this file and the spec disagree,
+**The full spec is `docs/spec.md` (v0.79). It is authoritative. When this file and the spec disagree,
 the spec wins; flag the discrepancy.** Section references below (§N) point into that document.
 
 ## Architecture in five sentences
@@ -40,13 +40,14 @@ the spec wins; flag the discrepancy.** Section references below (§N) point into
 ## Repo map
 
 ```
-docs/spec.md        authoritative spec (v0.78)
+docs/spec.md        authoritative spec (v0.79)
 docs/spec-history.md  version history; the spec's status line keeps only the last three
 schema/             JSON Schema source of truth (common/ + events/)
 tools/codegen/      schema → Dart + TS generation (see its README)
 app/                Flutter app (created by ticket DIA-001; Drift, rules engine, projections, UI)
 server/             Node/Express + Postgres (Milestone 2+; thin auth/ingest/relay only)
 fixtures/plays/     §14 acceptance plays as language-neutral JSON fixtures
+fixtures/innings/   whole half-innings from their own lineup (§14 v0.79); also must pass at all times
 tickets/            markdown tickets; work them in ID order unless told otherwise
 ```
 
