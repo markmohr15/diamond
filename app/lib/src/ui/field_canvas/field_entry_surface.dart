@@ -5,6 +5,7 @@ import 'package:diamond/src/field/field_profile.dart';
 import 'package:diamond/src/game/game_controller.dart';
 import 'package:diamond/src/play/play_draft.dart';
 import 'package:diamond/src/play/play_draft_controller.dart';
+import 'package:diamond/src/play/play_preview.dart';
 import 'package:diamond/src/play/possible_entries.dart';
 import 'package:diamond/src/play/reach_at_commit.dart';
 import 'package:diamond/src/rules/batted_ball.dart';
@@ -16,6 +17,7 @@ import 'package:diamond/src/ui/field_canvas/field_dialog.dart';
 import 'package:diamond/src/ui/field_canvas/field_geometry.dart';
 import 'package:diamond/src/ui/field_canvas/field_painter.dart';
 import 'package:diamond/src/ui/field_canvas/play_chain_strip.dart';
+import 'package:diamond/src/ui/field_canvas/play_stream.dart';
 import 'package:diamond/src/ui/field_canvas/review_card.dart';
 import 'package:diamond/src/ui/field_canvas/trajectory_row.dart';
 import 'package:diamond/src/ui/theme/brand_metrics.dart';
@@ -1208,7 +1210,17 @@ class _FieldEntrySurfaceState extends ConsumerState<FieldEntrySurface> {
     // A reach the record settles by itself — a fielder's choice, or a
     // single when nothing else could explain it — is applied, not asked.
     final settled = withReachSettled(draft, _foldBases);
-    if (!reachOpen && !settled.invitesSacrifice(outs: outs)) {
+    // A run whose RBI is hers to rule (obstruction, §13 v0.78) and that she
+    // has not ruled on from its row is asked here like the reach.
+    final visible = ref.read(visibleStreamProvider).valueOrNull;
+    final rbiOpen =
+        visible != null &&
+        previewRuns(
+          visible,
+          settled,
+          before: _foldBases,
+        ).values.any((r) => r.rbiOpen);
+    if (!reachOpen && !settled.invitesSacrifice(outs: outs) && !rbiOpen) {
       unawaited(() async {
         if (!identical(settled, draft)) await controller.applyAnswers(settled);
         await controller.commit();

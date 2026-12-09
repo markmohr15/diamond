@@ -148,7 +148,12 @@ class _ReviewBodyState extends ConsumerState<_ReviewBody> {
 
     final reach = widget.reach;
     final asksSacrifice = answered.invitesSacrifice(outs: fold.outs);
-    final complete = _complete(answered, outs: fold.outs);
+    final runs = previewRuns(visible, answered, before: fold.bases);
+    // An RBI that is hers to rule (obstruction) is a question like the
+    // others: the card waits for it.
+    final complete =
+        _complete(answered, outs: fold.outs) &&
+        !runs.values.any((r) => r.rbiOpen);
     final sentence = previewPlayLine(
       visible,
       answered,
@@ -156,7 +161,6 @@ class _ReviewBodyState extends ConsumerState<_ReviewBody> {
       outs: fold.outs,
       evenIfAsking: true,
     );
-    final runs = previewRuns(visible, answered, before: fold.bases);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -210,7 +214,11 @@ class _ReviewBodyState extends ConsumerState<_ReviewBody> {
         ],
         for (final MapEntry(key: legKey, value: run) in runs.entries) ...[
           DialogSection(
-            '${widget.runnerName(run.runnerId)} scored: earned, and an RBI?',
+            run.rbiIsScorersCall
+                ? '${widget.runnerName(run.runnerId)} scored on obstruction: '
+                      'earned, and an RBI? Your call'
+                : '${widget.runnerName(run.runnerId)} scored: earned, and an '
+                      'RBI?',
           ),
           RunRulingsAnswers(
             run: run,
@@ -272,6 +280,10 @@ class _ReviewBodyState extends ConsumerState<_ReviewBody> {
 /// The answer that agrees with the derivation is stored as nothing, so
 /// choosing Diamond's answer *is* taking the override back, and the draft
 /// never holds a ruling that restates the projection.
+///
+/// A run whose RBI is the scorer's call (obstruction, §13 v0.78) has no
+/// Diamond's answer: the pair starts with nothing selected, and whichever
+/// she picks is stored, *No* included, because it is her ruling.
 class RunRulingsAnswers extends StatelessWidget {
   const RunRulingsAnswers({
     required this.run,
@@ -289,12 +301,31 @@ class RunRulingsAnswers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final asked = run.rbiIsScorersCall;
     RunRuling ruling({bool? earned, bool? rbi}) {
       final e = earned ?? run.earned;
+      if (asked) {
+        return RunRuling(
+          earned: e == run.derivedEarned ? null : e,
+          rbi: rbi ?? run.rbiOverride?.rbi,
+        );
+      }
       final r = rbi ?? run.rbi;
       return RunRuling(
         earned: e == run.derivedEarned ? null : e,
         rbi: r == run.derivedRbi ? null : r,
+      );
+    }
+
+    Widget asks(String id, String label, {required bool value}) {
+      final selected = run.rbiOverride?.rbi == value;
+      return AnswerButton(
+        key: keyOf(id),
+        label: label,
+        selected: selected,
+        tone: AnswerTone.yours,
+        tag: selected ? CallTag.yours : null,
+        onPressed: () => onChanged(ruling(rbi: value)),
       );
     }
 
@@ -345,33 +376,42 @@ class RunRulingsAnswers extends StatelessWidget {
         ),
         const SizedBox(height: BrandMetrics.spaceSm),
         AnswerGrid(
-          children: [
-            answer(
-              'rbi',
-              'RBI',
-              value: true,
-              current: run.rbi,
-              derived: run.derivedRbi,
-              choose: () => ruling(rbi: true),
-            ),
-            answer(
-              'no_rbi',
-              'No RBI',
-              value: false,
-              current: run.rbi,
-              derived: run.derivedRbi,
-              choose: () => ruling(rbi: false),
-            ),
-          ],
+          children: asked
+              ? [
+                  asks('rbi', 'RBI', value: true),
+                  asks('no_rbi', 'No RBI', value: false),
+                ]
+              : [
+                  answer(
+                    'rbi',
+                    'RBI',
+                    value: true,
+                    current: run.rbi,
+                    derived: run.derivedRbi,
+                    choose: () => ruling(rbi: true),
+                  ),
+                  answer(
+                    'no_rbi',
+                    'No RBI',
+                    value: false,
+                    current: run.rbi,
+                    derived: run.derivedRbi,
+                    choose: () => ruling(rbi: false),
+                  ),
+                ],
         ),
-        if (run.edited)
+        // Only where Diamond has a call to go back to: an asked RBI keeps
+        // her answer, and taking it back would only reopen the question.
+        if (run.earnedOverride != null || (run.rbiOverride != null && !asked))
           Align(
             alignment: Alignment.centerLeft,
             child: QuietAction(
               key: keyOf('use_diamonds_call'),
               label: "Use Diamond's call",
               accent: true,
-              onPressed: () => onChanged(const RunRuling()),
+              onPressed: () => onChanged(
+                RunRuling(rbi: asked ? run.rbiOverride?.rbi : null),
+              ),
             ),
           ),
       ],
