@@ -3,6 +3,27 @@
 Full version history for `docs/spec.md`. The spec's own status line carries the three most recent
 entries; everything else lives here. Newest first.
 
+## v0.79
+
+**The box score, and inning fixtures.** DIA-009a, approved by Mark on 2026-12-09.
+
+**Why.** Nothing in the app showed a box score or computed one. DIA-009's acceptance needs the
+half's R / H / E, and the box is the first thing that reads `BatterOutcome.atBat`. The batting order
+had also never wrapped in any test, and no test had folded a whole half-inning.
+
+- **§17.3: the box score.** It is a projection over the official-scoring projection, so every number
+  counts something §13 already decided. Each half gets R / H / E / LOB, with E the fielding team's
+  errors and LOB the runners on base when the half ended. Each batter gets PA, AB, R, H, RBI, BB,
+  HBP, K, SAC and SF, with plate appearances and at-bats kept as separate totals. Where it renders
+  is left to design (Turn 17).
+- **§14: inning fixtures.** `fixtures/innings/` holds whole half-innings, each starting from its
+  own lineup with no `setup` block. The first, `inning-01`, has ten plate appearances: `opp-1` makes
+  the first out and comes back up for the third. It also carries Play #1, a walk, a K through an
+  unknown pitch and a `CountCorrection`, a hit batter, a bases-loaded walk, a reach on an error that
+  scores a run, and an undone pitch.
+- **Spec drift fixed:** §4.2 and §15.1 still described `BallInPlay.retrieved`, which DIA-015 renamed
+  `endedAt`. Its other mention, the throw map's origin fallback, is fixed the same way.
+
 ## v0.78
 
 **RBI credit is fixed for forced runs, fielder's choices, double plays and the sacrifice fly on an

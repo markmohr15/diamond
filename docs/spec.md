@@ -1,6 +1,6 @@
-# Diamond — Event Taxonomy & Pitch Entry Spec (v0.78)
+# Diamond — Event Taxonomy & Pitch Entry Spec (v0.79)
 
-**Status:** Draft for review — v0.78 credits an RBI for a run forced home by a walk, a hit batter or catcher's interference, and for a run on a fielder's choice; credits none on a double play on a ball that hit the ground; credits the sacrifice fly's first run even on an error; makes an obstruction run's RBI the scorer's ruling, asked at the ✓; and defines OBP (§13.7, §15.5, §17.3). v0.77 redraws the play chain strip as buttons that say what happened, puts every option in the tapped step's own menu in place of the "+" chip, enters a run's earned and RBI rulings from its row, asks the ✓'s questions on one review card, and gives every dialog one language (§13.5, §15.2–§15.5, §23.7). v0.76 types §13.5's overrides (`earned` and `rbi` are booleans on one run), anchors them to the run's correction root, makes §13.3's reconstruction start fresh each half-inning, and enters an override with its play, from the run's node on the chain strip (§13.3, §13.5). Full history: `docs/spec-history.md`.
+**Status:** Draft for review — v0.79 adds the box score — each half's R / H / E / LOB and each batter's line, counted from the official-scoring projection — and inning fixtures, whole half-innings folded from their own lineup (§14, §17.3). v0.78 credits an RBI for a run forced home by a walk, a hit batter or catcher's interference, and for a run on a fielder's choice; credits none on a double play on a ball that hit the ground; credits the sacrifice fly's first run even on an error; makes an obstruction run's RBI the scorer's ruling, asked at the ✓; and defines OBP (§13.7, §15.5, §17.3). v0.77 redraws the play chain strip as buttons that say what happened, puts every option in the tapped step's own menu in place of the "+" chip, enters a run's earned and RBI rulings from its row, asks the ✓'s questions on one review card, and gives every dialog one language (§13.5, §15.2–§15.5, §23.7). Full history: `docs/spec-history.md`.
 **Scope:** The complete catalog of game events, their payloads, coordinate systems, and the correction model. This document is the foundation of the data layer; every stat, heat map, spray chart, and scouting report is a projection over this event stream.
 
 ---
@@ -193,10 +193,11 @@ interface BallInPlay {
   contactQuality?: 'weak' | 'average' | 'hard';   // scorer judgment, optional
   landing: FieldCoord;           // FIRST contact: where it landed, hit the wall,
                                  //   or met a glove — the spray-chart point
-  retrieved?: FieldCoord;        // where a fielder finally gained possession, when
-                                 //   meaningfully different (gap shot rolling to the
-                                 //   wall). Absent ⇒ same as landing. Throw origins
-                                 //   and roll analysis use retrieved ?? landing.
+  endedAt?: FieldCoord;          // where the ball came to rest, when it moved after
+                                 //   landing (gap shot rolling to the wall). Absent ⇒
+                                 //   it stopped where it landed. No fielder implied:
+                                 //   when one reaches it, her touch carries the
+                                 //   location. Roll analysis uses endedAt ?? landing.
   offWall?: boolean;             // hit the fence on the fly — auto-suggested when the
                                  //   landing tap sits on the §16.2 fence spline
   landingIsCaught: boolean;      // caught in the air at that coordinate
@@ -817,6 +818,8 @@ This is a derivation and not an override case (§13.5): a ruling every bases-loa
 
 Every play here is a design target, an entry-flow walkthrough, and — verbatim — a test fixture for the rules engine. Format: the physical sequence, the event encoding, and the expected projection outputs.
 
+**Inning fixtures (v0.79).** `fixtures/innings/` holds whole half-innings beside the plays. Each starts from its own `LineupSet` and `InningHalfStart` and has no `setup` block, because what only a continuous inning can catch is the state carried from one plate appearance to the next: the batting order wrapping, an undo (`VoidEvent`) mid-inning, a `CountCorrection`, and the half's line. They are folded the way the app folds, voids and corrections resolved first, and they pass at all times, like the plays.
+
 ### Play #1 — Dropped liner, out recorded anyway *(Mark's founding grievance)*
 
 Line drive to SS; she drops it, recovers, throws the batter out at first.
@@ -879,7 +882,7 @@ The play canvas shows the field with fielders at their positions. Entry order is
 
 **The ball's location, two ways — drawn or implied:**
 
-- **Draw the path (two taps):** first tap = where the ball first hit ground, wall, or glove (`landing`, the spray-chart point); second tap = where it ended up (`retrieved`). The path renders as an accent streak with live distances ("128 ft → 152 ft"). Routine balls skip the second tap — the next action simply proceeds and `retrieved` stays absent; a later open-field tap adjusts the streak's end. A landing on the fence spline auto-suggests `offWall`.
+- **Draw the path (two taps):** first tap = where the ball first hit ground, wall, or glove (`landing`, the spray-chart point); second tap = where it ended up (`endedAt`). The path renders as an accent streak with live distances ("128 ft → 152 ft"). Routine balls skip the second tap — the next action simply proceeds and `endedAt` stays absent; a later open-field tap adjusts the streak's end. A landing on the fence spline auto-suggests `offWall`.
 - **Fielder's choice is the batter's answer alone (v0.56).** Mark: it is how the batter reaches first when the defense elects to throw somewhere other than first, so it is never an answer about a runner already aboard — and at the plate it was nonsense. It comes off the SAFE menu entirely and lives on the batter's reach question, where **an out on a runner the batter's contact pushed decides it without asking**: a runner retired at the base she started from, or one beyond it, *is* the defense choosing her over the batter. Two bases is a different play — first to third on a ball through the infield is a runner going on her own, and the batter standing on first got there on the hit — so that one is asked. Wherever **anybody threw**, *fielder's choice* joins *single* as an offered answer — any throw, not one demonstrably taken away from first. Where the throw was going is not recorded, and marking a throw wild deletes the reception that used to imply it, so keying on that made the answer set depend on whether a different answer had eaten its own evidence: bases loaded, grounder to short, throw home and away, and the menu offered *single* alone. The test is the scorer's in any case — a single if there was no play to be made, a fielder's choice if they could have retired somebody elsewhere — which is a judgment rather than something the record settles.
 
 - **The reach question runs on every play and usually costs nothing (v0.56).** It asks whenever the batter is still standing on her walk-up and was not retired, and it collapses when only one answer is possible — a clean single applies itself. The scorer is asked exactly when the record leaves the answer open: a misplay to charge, a throw that could have gone bad, a defensive play elsewhere.
@@ -1071,6 +1074,11 @@ stat(filterSelect(allEvents)) → number
 | Pitching | G, GS, IP, BF, H, R, **ER (per §13.3 — actually right)**, BB, HBP, K, W/L/SV, ERA, WHIP, K/BB, pitch count, pitches/inning |
 | Fielding | PO, A, E, FPCT, DP |
 | Catching | SB allowed, CS, CS%, PB |
+
+**The box score (v0.79)** is a projection over the official-scoring projection (§13), never beside it: every number counts something §13 already decided — a hit is a batter outcome it called a hit, a run is a scored run — so the box can never disagree with the play log or a run's row. What it adds is only *which half* each belongs to, from where the event sits in the stream.
+- **Each half's line: R / H / E / LOB.** E is the errors charged while the half was played, which are the fielding team's, as a box line reads. LOB is the runners on base when the half ended; while the half is still being played it is who is on now, and the line says it is not complete.
+- **Each batter's line:** PA, AB, R, H, RBI, BB, HBP, K, SAC, SF. **Plate appearances and at-bats are separate totals**, since AVG divides by one and OBP by a sum the other is only part of. Only completed plate appearances count. A third strike she reached first on is still a strikeout.
+- Where it renders is a design question (the half-inning card, Turn 17); the projection comes first.
 
 **On-base percentage (v0.78)** is **(H + BB + HBP) / (AB + BB + HBP + SF)**. A sacrifice bunt counts in neither part, and neither does a reach on catcher's interference or obstruction: each is a plate appearance but not an at-bat, and it neither raises nor lowers OBP (Mark, 2026-12-09). Nothing computes OBP yet; this is the definition that work starts from.
 
@@ -1326,7 +1334,7 @@ The §18 machinery pointed inward at defense: per-player, per-position developme
 Per player × position (a kid who plays SS and CF gets two):
 
 - **The chance map** — the "fielder heat map": a field-canvas rendering of every ball hit into her area of responsibility, colored by outcome — plays made (clean touches → outs/holds), misplays (amber, §13 vocabulary), and *unreached* balls that landed in her sector with no touch. Unreached is the quietly important category: it's range and positioning, invisible in any box score, and it's derivable because Diamond knows where every ball landed whether or not anyone touched it.
-- **The Throw Map** — every throw the player made, rendered as origin→target arrows on the field canvas, colored by how it arrived: clean, short-hopped, high, wide (from `receivedQuality` on the receiving touch), or wild (`wild_throw`). Origin resolution: the thrower's touch `location` when captured, else the `BallInPlay`'s `retrieved ?? landing` for the first touch, else the position's standard spot. The payoff is origin-conditioned arm scouting — Mark's exact case: *routine throws are fine, but from the hole, 40% bounce* — which is invisible in every conventional stat and jumps straight off this chart. Aggregation by origin region + target base, date-range comparable like everything else on the card.
+- **The Throw Map** — every throw the player made, rendered as origin→target arrows on the field canvas, colored by how it arrived: clean, short-hopped, high, wide (from `receivedQuality` on the receiving touch), or wild (`wild_throw`). Origin resolution: the thrower's touch `location` when captured, else the `BallInPlay`'s `endedAt ?? landing` for the first touch, else the position's standard spot. The payoff is origin-conditioned arm scouting — Mark's exact case: *routine throws are fine, but from the hole, 40% bounce* — which is invisible in every conventional stat and jumps straight off this chart. Aggregation by origin region + target base, date-range comparable like everything else on the card.
 - **Range vectors** — when alignment capture was on (§16.4): start-position → touch-position arrows, giving literal measured range by direction. Left/right/in/back asymmetries jump off the chart ("she goes to her glove side beautifully and doesn't come in on anything").
 - **Hands & arm rows** — misplay breakdown by type over time (booted vs. dropped vs. wild_throw trends), throw outcomes (wild-throw rate per throw), receiving (missed_catch rate at her base), tags applied/missed. Positions get relevant panels only: middle infielders see receiving/tags, outfielders see range emphasis, catchers keep their §17.3 panel.
 - **Sector definition:** default responsibility sectors per position (profile-scaled), editable per team — a rec team's LF covers different ground than a travel team's. Sector edits recompute everything retroactively (projection, as always).
