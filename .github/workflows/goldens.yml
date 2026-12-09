@@ -37,8 +37,12 @@ jobs:
           channel: stable
           flutter-version: ${{ steps.flutter.outputs.version }}
 
+      # Enforced, so a lockfile that is out of step with pubspec.yaml fails
+      # here instead of resolving to whatever pub.dev has that day: an
+      # unpinned material_ui moved under the goldens between two runs of
+      # the same tree (DIA-030 follow-up, 2026-12-09).
       - name: flutter pub get
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
         working-directory: app
 
       # The filter goes through the environment rather than into the command
