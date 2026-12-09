@@ -3,6 +3,34 @@
 Full version history for `docs/spec.md`. The spec's own status line carries the three most recent
 entries; everything else lives here. Newest first.
 
+## v0.78
+
+**RBI credit is fixed for forced runs, fielder's choices, double plays and the sacrifice fly on an
+error. An obstruction run's RBI becomes the scorer's ruling, and OBP is defined.** DIA-031, ruled by
+Mark on 2026-11-24 and 2026-12-09.
+
+**Why.** Every bases-loaded walk derived 0 RBI. `_rbiReasons` held only `batted_ball` and
+`ground_rule`, so a walk, a hit batter, catcher's interference and a fielder's choice credited
+nothing. Meanwhile a double play on a grounder credited the run it scored. Under M1's 99.9% bar, a
+bases-loaded walk is too common to leave to overrides.
+
+- **§13.7 (new): RBI credit.**
+  - Walk, HBP, catcher's interference (forced runs only, by construction) and fielder's choice
+    now credit the run.
+  - A double play on a ball that hit the ground (not caught in the air, two or more outs, at
+    least one a force) credits none. A double play on a caught ball has no bearing on the RBI.
+  - The sacrifice fly's first run counts even on an error; any other run on it is judged as
+    usual.
+  - A run that scores on obstruction during the batter's play is the scorer's ruling. It is asked
+    at the ✓ with nothing selected and stored as an `RbiOverride` either way.
+- **Catcher's interference.** Mark first ruled no RBI. Told that the rulebook credits it with the
+  bases loaded, he reversed it: *"ok, guess i was wrong on the rbi."*
+- **§15.5:** an unanswered obstruction RBI opens the review card, and Commit waits for it.
+- **§17.3:** OBP = (H + BB + HBP) / (AB + BB + HBP + SF). Sacrifice bunts, catcher's interference
+  and obstruction reaches count in neither part. Nothing computes OBP yet.
+- **Fixtures:** none changed. Fixture 12's 0 RBI on an obstruction run is still what Diamond
+  derives; the scorer's answer decides.
+
 ## v0.77
 
 **The play chain strip is redrawn, the "+" chip gives way to each step's own menu, a run's rulings
