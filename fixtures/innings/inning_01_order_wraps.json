@@ -1,0 +1,148 @@
+{
+  "id": "inning-01",
+  "title": "Top 1st: ten plate appearances, the order wraps, five runs",
+  "specRef": "§4.4, §11.3, §13, §17.3 (DIA-009)",
+  "events": [
+    {"id": "e1", "type": "LineupSet", "payload": {"teamId": "opp", "battingOrder": ["opp-1", "opp-2", "opp-3", "opp-4", "opp-5", "opp-6", "opp-7", "opp-8", "opp-9"]}},
+    {"id": "e2", "type": "InningHalfStart", "payload": {"inning": 1, "half": "top", "battingTeamId": "opp"}},
+    {"id": "e3", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-1", "batterSide": "R", "outcome": "ball", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e4", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-1", "batterSide": "R", "outcome": "called_strike", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e5", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-1", "batterSide": "R", "outcome": "in_play", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e6", "type": "BallInPlay", "payload": {"pitchEventId": "e5", "fair": true, "trajectory": "line", "landing": {"x": -45, "y": 120}, "landingIsCaught": false}},
+    {"id": "e7", "type": "FielderTouch", "payload": {"anchorEventId": "e6", "position": 6, "touchType": "dropped"}},
+    {"id": "e8", "type": "FielderTouch", "payload": {"anchorEventId": "e6", "position": 6, "touchType": "fielded"}},
+    {"id": "e9", "type": "FielderTouch", "payload": {"anchorEventId": "e6", "position": 3, "touchType": "received_throw"}},
+    {"id": "e10", "type": "RunnerOut", "payload": {"runnerId": "opp-1", "atBase": 1, "how": "force", "putoutTouchId": "e9"}},
+    {"id": "e11", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-2", "batterSide": "R", "outcome": "ball", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e12", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-2", "batterSide": "R", "outcome": "ball", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e13", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-2", "batterSide": "R", "outcome": "ball", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e14", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-2", "batterSide": "R", "outcome": "ball", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e15", "type": "RunnerAdvance", "payload": {"runnerId": "opp-2", "from": 0, "to": 1, "reason": "walk"}},
+    {"id": "e16", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-3", "batterSide": "R", "outcome": "in_play", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e17", "type": "BallInPlay", "payload": {"pitchEventId": "e16", "fair": true, "trajectory": "ground", "landing": {"x": -70, "y": 150}, "landingIsCaught": false}},
+    {"id": "e18", "type": "FielderTouch", "payload": {"anchorEventId": "e17", "position": 7, "touchType": "fielded"}},
+    {"id": "e19", "type": "RunnerAdvance", "payload": {"runnerId": "opp-2", "from": 1, "to": 2, "reason": "batted_ball"}},
+    {"id": "e20", "type": "RunnerAdvance", "payload": {"runnerId": "opp-3", "from": 0, "to": 1, "reason": "batted_ball"}},
+    {"id": "e21", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-4", "batterSide": "R", "outcome": "called_strike", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e22", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-4", "batterSide": "R", "outcome": "unknown"}},
+    {"id": "e23", "type": "CountCorrection", "payload": {"balls": 0, "strikes": 2}},
+    {"id": "e24", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-4", "batterSide": "R", "outcome": "swinging_strike", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e25", "type": "RunnerOut", "payload": {"runnerId": "opp-4", "atBase": 1, "how": "strikeout"}},
+    {"id": "e26", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-5", "batterSide": "R", "outcome": "hit_by_pitch", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e27", "type": "RunnerAdvance", "payload": {"runnerId": "opp-2", "from": 2, "to": 3, "reason": "hbp"}},
+    {"id": "e28", "type": "RunnerAdvance", "payload": {"runnerId": "opp-3", "from": 1, "to": 2, "reason": "hbp"}},
+    {"id": "e29", "type": "RunnerAdvance", "payload": {"runnerId": "opp-5", "from": 0, "to": 1, "reason": "hbp"}},
+    {"id": "e30", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-6", "batterSide": "R", "outcome": "ball", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e31", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-6", "batterSide": "R", "outcome": "ball", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e32", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-6", "batterSide": "R", "outcome": "ball", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e33", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-6", "batterSide": "R", "outcome": "ball", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e34", "type": "RunnerAdvance", "payload": {"runnerId": "opp-2", "from": 3, "to": 4, "reason": "walk"}},
+    {"id": "e35", "type": "RunnerAdvance", "payload": {"runnerId": "opp-3", "from": 2, "to": 3, "reason": "walk"}},
+    {"id": "e36", "type": "RunnerAdvance", "payload": {"runnerId": "opp-5", "from": 1, "to": 2, "reason": "walk"}},
+    {"id": "e37", "type": "RunnerAdvance", "payload": {"runnerId": "opp-6", "from": 0, "to": 1, "reason": "walk"}},
+    {"id": "e38", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-7", "batterSide": "R", "outcome": "in_play", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e39", "type": "BallInPlay", "payload": {"pitchEventId": "e38", "fair": true, "trajectory": "line", "landing": {"x": 90, "y": 230}, "landingIsCaught": false}},
+    {"id": "e40", "type": "FielderTouch", "payload": {"anchorEventId": "e39", "position": 9, "touchType": "fielded"}},
+    {"id": "e41", "type": "RunnerAdvance", "payload": {"runnerId": "opp-3", "from": 3, "to": 4, "reason": "batted_ball"}},
+    {"id": "e42", "type": "RunnerAdvance", "payload": {"runnerId": "opp-5", "from": 2, "to": 4, "reason": "batted_ball"}},
+    {"id": "e43", "type": "RunnerAdvance", "payload": {"runnerId": "opp-6", "from": 1, "to": 3, "reason": "batted_ball"}},
+    {"id": "e44", "type": "RunnerAdvance", "payload": {"runnerId": "opp-7", "from": 0, "to": 2, "reason": "batted_ball"}},
+    {"id": "e45", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-8", "batterSide": "R", "outcome": "ball", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e46", "type": "VoidEvent", "payload": {"targetId": "e45"}},
+    {"id": "e47", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-8", "batterSide": "R", "outcome": "in_play", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e48", "type": "BallInPlay", "payload": {"pitchEventId": "e47", "fair": true, "trajectory": "ground", "landing": {"x": -40, "y": 95}, "landingIsCaught": false}},
+    {"id": "e49", "type": "FielderTouch", "payload": {"anchorEventId": "e48", "position": 6, "touchType": "booted"}},
+    {"id": "e50", "type": "RunnerAdvance", "payload": {"runnerId": "opp-6", "from": 3, "to": 4, "reason": "error", "enabledByTouchId": "e49"}},
+    {"id": "e51", "type": "RunnerAdvance", "payload": {"runnerId": "opp-7", "from": 2, "to": 3, "reason": "batted_ball"}},
+    {"id": "e52", "type": "RunnerAdvance", "payload": {"runnerId": "opp-8", "from": 0, "to": 1, "reason": "error", "enabledByTouchId": "e49"}},
+    {"id": "e53", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-9", "batterSide": "R", "outcome": "in_play", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e54", "type": "BallInPlay", "payload": {"pitchEventId": "e53", "fair": true, "trajectory": "ground", "landing": {"x": 5, "y": 160}, "landingIsCaught": false}},
+    {"id": "e55", "type": "FielderTouch", "payload": {"anchorEventId": "e54", "position": 8, "touchType": "fielded"}},
+    {"id": "e56", "type": "RunnerAdvance", "payload": {"runnerId": "opp-7", "from": 3, "to": 4, "reason": "batted_ball"}},
+    {"id": "e57", "type": "RunnerAdvance", "payload": {"runnerId": "opp-8", "from": 1, "to": 2, "reason": "batted_ball"}},
+    {"id": "e58", "type": "RunnerAdvance", "payload": {"runnerId": "opp-9", "from": 0, "to": 1, "reason": "batted_ball"}},
+    {"id": "e59", "type": "PitchThrown", "payload": {"pitcherId": "own-p1", "batterId": "opp-1", "batterSide": "R", "outcome": "in_play", "actualLocation": {"x": 0.1, "y": 0.4}}},
+    {"id": "e60", "type": "BallInPlay", "payload": {"pitchEventId": "e59", "fair": true, "trajectory": "ground", "landing": {"x": 40, "y": 100}, "landingIsCaught": false}},
+    {"id": "e61", "type": "FielderTouch", "payload": {"anchorEventId": "e60", "position": 4, "touchType": "fielded"}},
+    {"id": "e62", "type": "FielderTouch", "payload": {"anchorEventId": "e60", "position": 3, "touchType": "received_throw"}},
+    {"id": "e63", "type": "RunnerOut", "payload": {"runnerId": "opp-1", "atBase": 1, "how": "force", "putoutTouchId": "e62"}}
+  ],
+  "expect": {
+    "outs": 3,
+    "halfEnded": true,
+    "runs": {
+      "opp": 5
+    },
+    "batterDue": {
+      "opp": "opp-2"
+    },
+    "halfLine": {
+      "inning": 1,
+      "half": "top",
+      "runs": 5,
+      "hits": 3,
+      "errors": 1,
+      "leftOnBase": 2,
+      "complete": true
+    },
+    "batters": {
+      "opp-1": {
+        "plateAppearances": 2,
+        "atBats": 2,
+        "hits": 0
+      },
+      "opp-2": {
+        "plateAppearances": 1,
+        "atBats": 0,
+        "walks": 1,
+        "runs": 1
+      },
+      "opp-3": {
+        "plateAppearances": 1,
+        "atBats": 1,
+        "hits": 1,
+        "runs": 1
+      },
+      "opp-4": {
+        "plateAppearances": 1,
+        "atBats": 1,
+        "strikeouts": 1
+      },
+      "opp-5": {
+        "plateAppearances": 1,
+        "atBats": 0,
+        "hitByPitch": 1,
+        "runs": 1
+      },
+      "opp-6": {
+        "plateAppearances": 1,
+        "atBats": 0,
+        "walks": 1,
+        "rbi": 1,
+        "runs": 1
+      },
+      "opp-7": {
+        "plateAppearances": 1,
+        "atBats": 1,
+        "hits": 1,
+        "rbi": 2,
+        "runs": 1
+      },
+      "opp-8": {
+        "plateAppearances": 1,
+        "atBats": 1,
+        "hits": 0,
+        "rbi": 0,
+        "runs": 0
+      },
+      "opp-9": {
+        "plateAppearances": 1,
+        "atBats": 1,
+        "hits": 1,
+        "rbi": 1
+      }
+    },
+    "plateAppearances": 10,
+    "note": "The first fixture to wrap the batting order: opp-1 makes the first out and comes back up for the third. Carries Play #1, a walk, a K through an unknown pitch and a CountCorrection, a hit batter, a bases-loaded walk (an RBI since v0.78), a reach on an error that scores a run, and one undone pitch (VoidEvent). R/H/E/LOB is the half's line; E is the fielding team's."
+  }
+}

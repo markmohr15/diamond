@@ -8,6 +8,8 @@ import 'package:diamond/src/rules/official_scoring.dart';
 import 'package:diamond/src/rules/play_line.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fixture_support.dart';
+
 /// Runs every §14 acceptance play in `fixtures/plays/` against the rules
 /// engine (spec §14, CLAUDE.md non-negotiable: these pass at all times).
 /// Single command: `flutter test test/fixtures_test.dart`.
@@ -36,7 +38,7 @@ void main() {
     final title = fixture['title'] as String;
 
     test('$id: $title', () {
-      _checkKnownKeys(id, fixture, const {
+      checkKnownKeys(id, fixture, const {
         'id',
         'title',
         'specRef',
@@ -45,7 +47,7 @@ void main() {
         'expect',
       });
 
-      final events = _wrapEvents(fixture['events'] as List<dynamic>);
+      final events = wrapFixtureEvents(fixture['events'] as List<dynamic>);
       final setup = _setupState(
         fixture['setup'] as Map<String, dynamic>,
         events,
@@ -66,25 +68,8 @@ void main() {
 
 const _battingTeam = 'batting';
 
-List<GameEvent> _wrapEvents(List<dynamic> raw) {
-  final base = DateTime.utc(2026, 4, 2);
-  return [
-    for (final (i, e) in raw.cast<Map<String, dynamic>>().indexed)
-      GameEvent(
-        id: e['id'] as String,
-        gameId: 'fixture',
-        seq: i,
-        deviceId: 'fixture-device',
-        createdBy: 'fixture-scorer',
-        wallClock: base.add(Duration(seconds: i)),
-        type: e['type'] as String,
-        payload: e['payload'] as Map<String, dynamic>,
-      ),
-  ];
-}
-
 GameState _setupState(Map<String, dynamic> setup, List<GameEvent> events) {
-  _checkKnownKeys('setup', setup, const {'outs', 'count', 'runners'});
+  checkKnownKeys('setup', setup, const {'outs', 'count', 'runners'});
   final count = setup['count'] as Map<String, dynamic>;
   final runners = (setup['runners'] as Map<String, dynamic>).map(
     (base, runnerId) => MapEntry(base, runnerId as String),
@@ -128,7 +113,7 @@ void _assertExpectations(
 ) {
   // 'note' and 'variant' are documentation; every other key must be one
   // the runner actually asserts, so new expectations can't silently no-op.
-  _checkKnownKeys(id, expects, const {
+  checkKnownKeys(id, expects, const {
     'outs',
     'runs',
     'count',
@@ -304,19 +289,4 @@ void _matchFragment(
     );
     expect(got[key], value, reason: '$id: $label.$key');
   }
-}
-
-void _checkKnownKeys(
-  String context,
-  Map<String, dynamic> map,
-  Set<String> known,
-) {
-  final unknown = map.keys.where((k) => !known.contains(k)).toList();
-  expect(
-    unknown,
-    isEmpty,
-    reason:
-        '$context: unknown keys $unknown — teach the runner to assert '
-        'them; unasserted expectations must fail loudly',
-  );
 }
