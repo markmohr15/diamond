@@ -3,14 +3,17 @@ import 'package:diamond/src/events/generated/events.dart';
 import 'package:diamond/src/events/pending_event.dart';
 import 'package:diamond/src/game/game_session.dart';
 import 'package:diamond/src/rules/game_state.dart';
+import 'package:diamond/src/rules/game_state_fold.dart';
 import 'package:diamond/src/rules/game_state_projector.dart';
+import 'package:diamond/src/rules/logical_order.dart';
 import 'package:diamond/src/rules/official_scoring.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Event types the top-level undo will void — the events the loop itself
 /// emits. Structural events (LineupSet, InningHalfStart) are deliberately not
 /// undoable from here: voiding one would not reverse a scorer's last action,
-/// it would unmake the game.
+/// it would unmake the game. The one exception is an inning flip, which
+/// belongs to the out that caused it ([_isFlip]).
 const _undoableTypes = {
   'PitchThrown',
   'BallInPlay',
@@ -52,6 +55,16 @@ const _betweenPitchReasons = {
 
 /// The same, for `RunnerOut`: only a between-pitch entry produces these.
 const _betweenPitchHows = {'caught_stealing', 'picked_off'};
+
+/// The inning flip (DIA-009b): an `InningHalfStart` the controller wrote
+/// because a half ended, as opposed to the bootstrap's.
+///
+/// A flip always carries a batch id and the bootstrap never does, so the
+/// batch id is what tells them apart. A flip goes with the out that caused it,
+/// so undo walks through one; the bootstrap is the start of the game and stays
+/// a wall.
+bool _isFlip(GameEvent event) =>
+    event.type == 'InningHalfStart' && event.batchId != null;
 
 bool _isActionRoot(GameEvent event) {
   if (_actionRootTypes.contains(event.type)) return true;
@@ -126,16 +139,22 @@ class GameController extends AsyncNotifier<GameState> {
         ? 0
         : raw.map((e) => e.seq).reduce((a, b) => a > b ? a : b) + 1;
 
-    // First launch: seed the M1 half-inning — their lineup, top 1, us in the
-    // field. DIA-009's scripted game replaces this with a real bootstrap.
-    // Idempotent across restarts by construction: it only fires on an empty
-    // stream.
+    // First launch: seed the M1 game — both lineups, top 1, us in the field.
+    // Real game creation (M2) replaces this. Idempotent across restarts by
+    // construction: it only fires on an empty stream.
     if (raw.isEmpty) {
       await _append(
         type: 'LineupSet',
         payload: LineupSet(
           teamId: _session.opponentTeamId,
           battingOrder: [for (var i = 1; i <= 9; i++) 'opp-$i'],
+        ).toJson(),
+      );
+      await _append(
+        type: 'LineupSet',
+        payload: LineupSet(
+          teamId: _session.ourTeamId,
+          battingOrder: [for (var i = 1; i <= 9; i++) 'own-$i'],
         ).toJson(),
       );
       await _append(
@@ -161,14 +180,66 @@ class GameController extends AsyncNotifier<GameState> {
     required Map<String, dynamic> payload,
     String? corrects,
   }) async {
-    final event = await _append(
-      type: type,
-      payload: payload,
-      corrects: corrects,
-    );
+    final event = _buildEvent(type: type, payload: payload, corrects: corrects);
+    await _store.appendAll([
+      event,
+      ...await _flipAfter([event]),
+    ]);
     state = AsyncData(await _projector.project(_session.gameId));
     return event;
   }
+
+  /// The next half's start, when [written] ends the half (DIA-009b): nothing
+  /// otherwise.
+  ///
+  /// Written in the same storage transaction as the out, and in its batch, so
+  /// the two can never be apart: undoing the out takes the flip back with it,
+  /// and a crash can't leave a half that ended without the next one starting.
+  /// There is no confirm gate (Mark, 2026-12-09). A single append has no
+  /// batch, so its flip gets one of its own, which is still enough for undo
+  /// to walk through it ([_isFlip]).
+  ///
+  /// The flip carries §7's snapshot: the fold's cumulative state at the
+  /// boundary, which is exactly what a full replay would carry across it.
+  /// Cache, never truth; the projector checks it is still safe before use.
+  Future<List<GameEvent>> _flipAfter(List<GameEvent> written) async {
+    final raw = await _store.readRawStream(_session.gameId);
+    final after = foldGameState(
+      resolveVisibleLogicalOrder([...raw, ...written]),
+    );
+    final batting = after.battingTeamId;
+    if (!after.halfEnded || batting == null) return const [];
+
+    final top = after.half == Half.TOP;
+    final flip = _buildEvent(
+      type: 'InningHalfStart',
+      payload: InningHalfStart(
+        inning: top ? after.inning : after.inning + 1,
+        half: top ? Half.BOTTOM : Half.TOP,
+        battingTeamId: _session.otherTeam(batting),
+        snapshot: GameStateSnapshot(
+          runsByTeam: after.runsByTeam,
+          nextBatterIndexByTeam: after.nextBatterIndexByTeam,
+          pitchCountByPitcher: after.pitchCountByPitcher,
+          inferredPitchEffects: after.inferredPitchEffects,
+        ),
+      ).toJson(),
+    );
+    return [_inBatch(flip, written.first.batchId ?? flip.id)];
+  }
+
+  GameEvent _inBatch(GameEvent event, String batchId) => GameEvent(
+    id: event.id,
+    gameId: event.gameId,
+    seq: event.seq,
+    deviceId: event.deviceId,
+    createdBy: event.createdBy,
+    wallClock: event.wallClock,
+    type: event.type,
+    payload: event.payload,
+    corrects: event.corrects,
+    batchId: batchId,
+  );
 
   /// Appends a committed play's whole sequence (§15.5) — one storage
   /// transaction, one refold. Entries arrive in stream order; envelopes
@@ -205,7 +276,7 @@ class GameController extends AsyncNotifier<GameState> {
           batchId: events.first.id,
         ),
     ];
-    await _store.appendAll(resolved);
+    await _store.appendAll([...resolved, ...await _flipAfter(resolved)]);
     state = AsyncData(await _projector.project(_session.gameId));
     return events.first.id;
   }
@@ -329,7 +400,7 @@ class GameController extends AsyncNotifier<GameState> {
     final unit = <GameEvent>[];
     var rooted = false;
     for (final event in visible.reversed) {
-      if (!_undoableTypes.contains(event.type)) break;
+      if (!_undoableTypes.contains(event.type) && !_isFlip(event)) break;
       // v0.70: an atomic append says what it was. Every event of the batch
       // goes together — a between-pitch entry's steal *and* its wild pitch,
       // two runners on one passed ball. A batch holding a scorer's root is

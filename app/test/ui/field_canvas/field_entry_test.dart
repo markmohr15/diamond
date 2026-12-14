@@ -1391,11 +1391,12 @@ void main() {
       expect(find.text('Tag'), findsNothing);
       await tapKey(tester, fieldCommitKey);
 
+      // The third out flipped the half (DIA-009b), so the stream is what
+      // still shows there were three and never a fourth.
       final state = container.read(gameControllerProvider).value!;
-      expect(state.outs, 3, reason: 'never a fourth');
-      expect(state.halfEnded, isTrue);
+      expect((state.half, state.outs), (Half.BOTTOM, 0));
       final outs = (await stream()).where((e) => e.type == 'RunnerOut');
-      expect(outs, hasLength(3));
+      expect(outs, hasLength(3), reason: 'never a fourth');
     });
 
     testWidgets('with one away the appeal still stands — doubled off for '
@@ -1428,8 +1429,9 @@ void main() {
       await tapKey(tester, fieldCommitKey);
 
       final state = container.read(gameControllerProvider).value!;
-      expect(state.outs, 3);
-      expect(state.halfEnded, isTrue);
+      expect((state.half, state.outs), (Half.BOTTOM, 0));
+      final outs = (await stream()).where((e) => e.type == 'RunnerOut');
+      expect(outs, hasLength(3));
     });
 
     testWidgets('with no catch, the appeal is not offered', (tester) async {
