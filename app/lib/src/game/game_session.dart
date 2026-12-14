@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Who and where this device is scoring (§2's envelope identities, §12.2's
 /// single-device primary).
 ///
-/// M1 stand-in: one hardcoded game, one pitcher, us in the field. Wiring real
+/// M1 stand-in: one hardcoded game, a stub pitcher on each side. Wiring real
 /// game creation (M2's `GameStart` flow, §19.2 onboarding) is a change to the
 /// provider below and nothing else — everything downstream reads identities
 /// from here, never invents its own.
@@ -18,7 +18,8 @@ class GameSession {
     required this.createdBy,
     required this.ourTeamId,
     required this.opponentTeamId,
-    required this.pitcherId,
+    required this.ourPitcherId,
+    required this.opponentPitcherId,
   });
 
   final String gameId;
@@ -35,8 +36,19 @@ class GameSession {
 
   final String opponentTeamId;
 
-  /// M1 scores our half-inning in the field (we pitch, they bat).
-  final String pitcherId;
+  final String ourPitcherId;
+
+  /// Their pitcher, charted against our own zone layout as a yardstick
+  /// (§17.4) when we bat.
+  final String opponentPitcherId;
+
+  /// The team not batting when [battingTeamId] is.
+  String otherTeam(String battingTeamId) =>
+      battingTeamId == ourTeamId ? opponentTeamId : ourTeamId;
+
+  /// Who is pitching to [battingTeamId]: the fielding team's pitcher.
+  String pitcherFacing(String battingTeamId) =>
+      battingTeamId == ourTeamId ? opponentPitcherId : ourPitcherId;
 }
 
 final gameSessionProvider = Provider<GameSession>(
@@ -46,7 +58,8 @@ final gameSessionProvider = Provider<GameSession>(
     createdBy: 'scorer',
     ourTeamId: 'own',
     opponentTeamId: 'opp',
-    pitcherId: 'own-p1',
+    ourPitcherId: 'own-p1',
+    opponentPitcherId: 'opp-p1',
   ),
 );
 

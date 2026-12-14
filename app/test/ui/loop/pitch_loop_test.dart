@@ -208,9 +208,9 @@ void main() {
       );
       expect(
         await stream(),
-        hasLength(2),
+        hasLength(3),
         reason:
-            'bootstrap only — '
+            'bootstrap only (two lineups, top 1) — '
             'nothing committed',
       );
     });
@@ -1300,8 +1300,8 @@ void main() {
       expect(find.text('Skip location'), findsOneWidget);
       expect(
         await stream(),
-        hasLength(2),
-        reason: 'bootstrap only — nothing committed',
+        hasLength(3),
+        reason: 'bootstrap only (two lineups, top 1) — nothing committed',
       );
 
       // Re-confirming from the canvas reopens the sheet and commits.

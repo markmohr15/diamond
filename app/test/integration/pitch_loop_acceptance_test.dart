@@ -197,7 +197,8 @@ void main() {
     final visible = await store.readStream(session.gameId);
 
     expect(visible.map((e) => e.type).toList(), [
-      'LineupSet',
+      'LineupSet', // theirs
+      'LineupSet', // ours
       'InningHalfStart',
       'PitchThrown', // P1 ball
       'PitchThrown', // P2 called strike
@@ -235,10 +236,10 @@ void main() {
     expect(pitches.first.intendedZoneId, 'c2r2');
     expect(pitches.first.actualLocation!.x, closeTo(1.6, 0.05));
 
-    final correction = CountCorrection.fromJson(visible[5].payload);
+    final correction = CountCorrection.fromJson(visible[6].payload);
     expect((correction.balls, correction.strikes), (2, 1));
 
-    final walk = RunnerAdvance.fromJson(visible[9].payload);
+    final walk = RunnerAdvance.fromJson(visible[10].payload);
     expect(walk.runnerId, 'opp-1');
     expect((walk.from, walk.to), (0, 1));
     expect(walk.reason, RunnerAdvanceReason.WALK);
@@ -283,7 +284,7 @@ void main() {
     expect(gs.bases.second, 'opp-1');
     expect(gs.batterDue('opp'), 'opp-3');
     expect((gs.balls, gs.strikes), (0, 0));
-    expect(gs.pitchCountByPitcher[session.pitcherId], 7);
+    expect(gs.pitchCountByPitcher[session.ourPitcherId], 7);
 
     // ——— Action-scoped undo, bounded at the plate appearance ———
     // (§6, §11.3 v0.41, and v0.54's seal.) This script used to peel three

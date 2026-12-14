@@ -25,7 +25,7 @@ void main() {
       PitchThrown(
         batterId: gs.currentBatterId ?? gs.batterDue(gs.battingTeamId!)!,
         batterSide: BatterSide.R,
-        pitcherId: s.pitcherId,
+        pitcherId: s.ourPitcherId,
         outcome: outcome,
       ).toJson();
 
@@ -93,7 +93,7 @@ void main() {
     gs = c.read(gameControllerProvider).requireValue;
     expect(gs.strikes, 1);
     expect(gs.currentBatterId, 'opp-1');
-    expect(gs.pitchCountByPitcher[session.pitcherId], 1);
+    expect(gs.pitchCountByPitcher[session.ourPitcherId], 1);
   });
 
   group('top-level undo (§6)', () {
@@ -139,7 +139,11 @@ void main() {
           .read(eventStoreProvider)
           .readRawStream(session.gameId);
       // Bootstrap only — no VoidEvent was appended.
-      expect(raw.map((e) => e.type), ['LineupSet', 'InningHalfStart']);
+      expect(raw.map((e) => e.type), [
+        'LineupSet',
+        'LineupSet',
+        'InningHalfStart',
+      ]);
       expect(c.read(gameControllerProvider).requireValue.battingTeamId, 'opp');
     });
   });

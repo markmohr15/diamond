@@ -307,8 +307,7 @@ final batterSideProvider = Provider<BatterSide>((ref) {
   if (batter == null) return BatterSide.R;
   final choice = ref.watch(batterSideChoiceProvider);
   if (choice != null && choice.batterId == batter) return choice.side;
-  return ref.watch(lastBatterSideProvider(batter)).valueOrNull ??
-      BatterSide.R;
+  return ref.watch(lastBatterSideProvider(batter)).valueOrNull ?? BatterSide.R;
 });
 
 /// The call as it stood when the pitch left the hand: what `PitchThrown`
@@ -587,10 +586,13 @@ class PitchFlowController extends Notifier<PitchFlowState> {
 
     final session = ref.read(gameSessionProvider);
     final side = ref.read(batterSideProvider);
+    // A batter is only ever due inside a half, so no batting team means no
+    // batter: the same refusal either way.
     final battingTeam = gs.battingTeamId;
-    final batterId =
-        gs.currentBatterId ??
-        (battingTeam == null ? null : gs.batterDue(battingTeam));
+    if (battingTeam == null) {
+      return _notRecorded(PitchNotRecorded.noBatterDue);
+    }
+    final batterId = gs.currentBatterId ?? gs.batterDue(battingTeam);
     if (batterId == null) return _notRecorded(PitchNotRecorded.noBatterDue);
 
     final intent = state.intent;
@@ -605,7 +607,9 @@ class PitchFlowController extends Notifier<PitchFlowState> {
     final payload = PitchThrown(
       batterId: batterId,
       batterSide: side,
-      pitcherId: session.pitcherId,
+      // The fielding team's pitcher (DIA-009b): ours in their half, theirs
+      // in ours.
+      pitcherId: session.pitcherFacing(battingTeam),
       intendedType: intent?.pitchTypeId,
       intendedZoneId: intent?.zoneId,
       intendedLocation: zone?.absoluteCentroid(side),
